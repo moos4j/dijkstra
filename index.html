@@ -4,428 +4,344 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dijkstra interactif</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<style>
-  :root { --bg:#f4f6fb; --card:#fff; --txt:#1d2433; --muted:#667; --accent:#2f6fed; --ok:#2e9e5b; --warn:#f08c00; --path:#e03131; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, Segoe UI, Arial, sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
-  header { background:linear-gradient(135deg,#2f6fed,#6741d9); color:#fff; padding:28px 20px; text-align:center; }
-  header h1 { margin:0 0 6px; font-size:2rem; }
-  header p { margin:0; opacity:.9; }
-  main { max-width:1200px; margin:0 auto; padding:20px; }
-  section { background:var(--card); border-radius:12px; padding:20px 24px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
-  h2 { margin-top:0; }
-  ol li { margin-bottom:6px; }
-  table { border-collapse:collapse; width:100%; font-size:.95rem; }
-  th, td { border:1px solid #dde; padding:5px 8px; text-align:center; }
-  th { background:#eef2ff; }
-  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:.8rem; color:#fff; }
-  .tag.ok { background:var(--ok); } .tag.cur { background:var(--warn); } .tag.wait { background:#999; }
-  #app { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; }
-  @media (max-width: 900px) { #app { grid-template-columns:1fr; } }
-  #map { height:560px; border-radius:10px; border:1px solid #ccd; background:#fff; }
-  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
-  select, button { font:inherit; padding:6px 10px; border-radius:8px; border:1px solid #bbc; background:#fff; cursor:pointer; }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  button:disabled { opacity:.45; cursor:not-allowed; }
-  button.on { background:var(--warn); color:#fff; border-color:var(--warn); }
-  .tabs { display:flex; gap:8px; margin-bottom:12px; }
-  .tabs button { font-weight:600; padding:8px 18px; }
-  .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-  #explain { background:#fff8e6; border-left:4px solid var(--warn); padding:10px 12px; border-radius:6px; min-height:90px; font-size:.95rem; }
-  #result { margin-top:10px; padding:10px 12px; background:#ffecec; border-left:4px solid var(--path); border-radius:6px; display:none; }
-  .hint { color:var(--muted); font-size:.9rem; }
-  .legend span { margin-right:12px; white-space:nowrap; }
-  .dot { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle; margin-right:4px; border:1px solid #333; }
-  #nomap { display:none; background:#ffecec; padding:12px; border-radius:8px; }
-  .w-label { background:#fff; border:1px solid #bbb; color:#333; font-size:11px; padding:0 4px; box-shadow:none; }
-</style>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header>
   <h1>🧭 L'algorithme de Dijkstra</h1>
-  <p>Comprendre le plus court chemin, puis le tester sur une carte</p>
+  <p>Trouver le plus court chemin dans un graphe pondéré — cours, démonstrations interactives et script Python</p>
 </header>
 
-<main>
-<section id="cours">
-  <h2>1. C'est quoi ?</h2>
-  <p>L'algorithme de <b>Dijkstra</b> (Edsger Dijkstra, 1959) trouve le <b>plus court chemin</b> entre un sommet de départ et tous les autres sommets d'un <b>graphe pondéré à poids positifs</b>. Les poids peuvent être des distances, des durées, des coûts… C'est la base des GPS.</p>
+<nav>
+  <a href="#cours">1. Cours</a>
+  <a href="#algo">2. Algorithme</a>
+  <a href="#labo">3. Labo</a>
+  <a href="#carte">4. Carte</a>
+  <a href="#complexite">5. Complexité</a>
+  <a href="#limites">6. Limites</a>
+  <a href="#python">7. Python</a>
+  <button id="btn-chrono" title="Chronomètre pour répéter l'oral">⏱ Chrono oral</button>
+</nav>
 
-  <h2>2. Le principe</h2>
-  <p>On garde, pour chaque sommet, une <b>distance provisoire</b> depuis le départ, qu'on améliore petit à petit.</p>
+<main>
+<!-- =============================================================== -->
+<section id="cours">
+  <h2><span class="num">1</span>C'est quoi ?</h2>
+  <div class="cols">
+    <div>
+      <p>L'algorithme de <b>Dijkstra</b> (Edsger W. Dijkstra, 1959) calcule le <b>plus court chemin</b> entre un sommet de départ et les autres sommets d'un <b>graphe pondéré</b> dont tous les poids sont <b>positifs</b>.</p>
+      <h3>Vocabulaire (cours de maths)</h3>
+      <ul>
+        <li><b>Graphe</b> G = (S, A) : un ensemble de <b>sommets</b> S reliés par des <b>arêtes</b> A (ou <b>arcs</b> s'il est orienté).</li>
+        <li><b>Pondéré</b> : chaque arête porte un <b>poids</b> (distance, durée, coût, latence…).</li>
+        <li><b>Chemin</b> : suite de sommets reliés deux à deux. Sa <b>longueur</b> = somme des poids.</li>
+        <li><b>Matrice d'adjacence</b> : tableau n×n qui code le graphe (voir l'onglet « Matrices » du labo).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Où on le retrouve en informatique</h3>
+      <div class="cards">
+        <div class="card"><b>🌐 Réseaux</b><br>Le protocole de routage <b>OSPF</b> utilise Dijkstra pour choisir la route la plus rapide entre routeurs (option SISR).</div>
+        <div class="card"><b>🗺️ GPS</b><br>Google Maps, Waze : base des calculs d'itinéraire (avec des variantes comme A*).</div>
+        <div class="card"><b>🎮 Jeux vidéo</b><br>Déplacement des personnages sur une carte (pathfinding).</div>
+        <div class="card"><b>📦 Logistique</b><br>Tournées de livraison, coût minimal de transport, câblage.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Le principe en une phrase</h3>
+  <p>On « grossit » petit à petit un ensemble de sommets dont on est <b>sûr</b> de la distance, en ajoutant toujours le sommet <b>le plus proche</b> du départ parmi ceux qui restent.</p>
   <ol>
-    <li><b>Initialisation</b> : distance du départ = 0, tous les autres = ∞.</li>
-    <li>Parmi les sommets <b>non marqués</b>, on prend celui qui a la <b>plus petite distance</b> : c'est le sommet courant. On le <b>marque</b> : sa distance est maintenant définitive.</li>
-    <li>Pour chaque <b>voisin non marqué</b> du sommet courant : si <code>dist(courant) + poids(arête) &lt; dist(voisin)</code>, on met à jour la distance du voisin et on note son <b>prédécesseur</b>.</li>
+    <li><b>Initialisation</b> : d(départ) = 0, toutes les autres distances = ∞.</li>
+    <li>Parmi les sommets <b>non marqués</b>, on choisit celui de <b>plus petite distance</b>. On le <b>marque</b> : sa distance est définitive.</li>
+    <li>Pour chaque <b>voisin non marqué</b> v du sommet choisi u : si <code>d(u) + poids(u, v) &lt; d(v)</code>, on remplace d(v) et on note <b>u comme prédécesseur</b> de v.</li>
     <li>On recommence à l'étape 2 jusqu'à ce que l'arrivée soit marquée.</li>
-    <li>Pour obtenir le chemin, on <b>remonte les prédécesseurs</b> depuis l'arrivée jusqu'au départ.</li>
+    <li>On lit le chemin en <b>remontant les prédécesseurs</b> depuis l'arrivée.</li>
   </ol>
 
-  <h2>3. Petit exemple</h2>
-  <p>Graphe : A–B (4), A–C (2), C–B (1), B–D (5), C–D (8). Départ : A.</p>
+  <h3>Exemple fait à la main</h3>
+  <p>Graphe : A–B (4), A–C (2), C–B (1), B–D (5), C–D (8). Départ A, arrivée D. <i>(Ce graphe est chargé dans le labo ci-dessous.)</i></p>
   <table>
-    <tr><th>Étape</th><th>Choisi</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
-    <tr><td>Init</td><td>–</td><td>0</td><td>∞</td><td>∞</td><td>∞</td></tr>
-    <tr><td>1</td><td>A</td><td><b>0</b></td><td>4 (A)</td><td>2 (A)</td><td>∞</td></tr>
-    <tr><td>2</td><td>C</td><td></td><td>3 (C)</td><td><b>2</b></td><td>10 (C)</td></tr>
-    <tr><td>3</td><td>B</td><td></td><td><b>3</b></td><td></td><td>8 (B)</td></tr>
-    <tr><td>4</td><td>D</td><td></td><td></td><td></td><td><b>8</b></td></tr>
+    <tr><th>Étape</th><th>A</th><th>B</th><th>C</th><th>D</th><th>Choisi</th></tr>
+    <tr><td>Init</td><td>0</td><td>∞</td><td>∞</td><td>∞</td><td>–</td></tr>
+    <tr><td>1</td><td><b>0</b></td><td>4 (A)</td><td>2 (A)</td><td>∞</td><td>A</td></tr>
+    <tr><td>2</td><td></td><td>3 (C)</td><td><b>2</b></td><td>10 (C)</td><td>C</td></tr>
+    <tr><td>3</td><td></td><td><b>3</b></td><td></td><td>8 (B)</td><td>B</td></tr>
+    <tr><td>4</td><td></td><td></td><td></td><td><b>8</b></td><td>D</td></tr>
   </table>
-  <p>Résultat : le plus court chemin de A à D est <b>A → C → B → D</b>, de longueur <b>8</b>.</p>
-
-  <h2>4. À retenir</h2>
-  <ul>
-    <li>Poids <b>positifs uniquement</b> (sinon : Bellman-Ford).</li>
-    <li>Un sommet marqué n'est <b>plus jamais modifié</b>.</li>
-    <li>Complexité : O(n²) avec un tableau, O(m log n) avec une file de priorité.</li>
-  </ul>
+  <p>On remonte : D ← B ← C ← A. Plus court chemin : <b>A → C → B → D</b>, longueur <b>8</b>. Remarque : le chemin direct A → B (4) est plus court en arêtes mais plus long au total.</p>
 </section>
 
-<section>
-  <h2>5. Teste-le sur une carte</h2>
+<!-- =============================================================== -->
+<section id="algo">
+  <h2><span class="num">2</span>L'algorithme</h2>
+  <div class="cols">
+    <div>
+      <h3>Pseudo-code</h3>
+<pre><span class="k">Fonction</span> Dijkstra(G, départ)
+  <span class="k">pour chaque</span> sommet v : d[v] ← ∞ ; pred[v] ← rien
+  d[départ] ← 0
+  NonMarqués ← tous les sommets
+  <span class="k">tant que</span> NonMarqués n'est pas vide :
+      u ← sommet de NonMarqués avec d[u] minimal
+      retirer u de NonMarqués        <span class="c"># u est marqué</span>
+      <span class="k">pour chaque</span> voisin v de u non marqué :
+          <span class="k">si</span> d[u] + poids(u, v) &lt; d[v] :
+              d[v] ← d[u] + poids(u, v)
+              pred[v] ← u
+  <span class="k">renvoyer</span> d, pred</pre>
+    </div>
+    <div>
+      <h3>Pourquoi ça marche ?</h3>
+      <p><b>Invariant</b> : quand on marque un sommet u, d[u] est la vraie plus courte distance.</p>
+      <p><b>Idée de preuve</b> : supposons qu'il existe un chemin plus court vers u. Il doit sortir de l'ensemble des sommets marqués par un sommet x non marqué. Comme les poids sont <b>positifs</b>, d[x] ≤ longueur de ce chemin &lt; d[u]… donc on aurait choisi x avant u : <b>contradiction</b>.</p>
+      <p class="warn-txt">⚠️ Cette preuve utilise le fait que les poids sont positifs. Avec un poids négatif, elle tombe — voir la partie 6.</p>
+      <h3>À retenir</h3>
+      <ul>
+        <li>Algorithme <b>glouton</b> : il fait à chaque étape le meilleur choix local, et ici c'est prouvé optimal.</li>
+        <li>Un sommet marqué n'est <b>plus jamais modifié</b>.</li>
+        <li>Il donne en fait les plus courts chemins vers <b>tous</b> les sommets (arbre des plus courts chemins).</li>
+      </ul>
+    </div>
+  </div>
+</section>
 
-  <div class="tabs" id="tabs">
+<!-- =============================================================== -->
+<section id="labo">
+  <h2><span class="num">3</span>Labo : pas à pas sur un graphe</h2>
+  <p class="hint">Fonctionne sans internet. Choisis un graphe ou dessine le tien, puis avance étape par étape (flèches ← → du clavier aussi).</p>
+
+  <div class="controls">
+    <label>Graphe <select id="lab-preset"></select></label>
+    <label class="chk"><input type="checkbox" id="lab-directed"> Orienté</label>
+    <span id="lab-tools" class="controls" style="margin:0">
+      <button data-mode="move">✋ Choisir / déplacer</button>
+      <button data-mode="node">⚪ Sommet</button>
+      <button data-mode="edge">➖ Arête</button>
+      <button data-mode="delete">🗑 Supprimer</button>
+    </span>
+    <button id="lab-export" title="Copier le graphe au format du script Python">🐍 Exporter vers Python</button>
+  </div>
+  <p class="hint" id="lab-help"></p>
+
+  <div class="app">
+    <div>
+      <div class="svgbox">
+        <svg id="lab-svg" viewBox="0 0 800 460">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#495057"/>
+            </marker>
+          </defs>
+        </svg>
+        <div id="lab-empty">Graphe vide : passe en mode « ⚪ Sommet » et clique pour ajouter des sommets.</div>
+      </div>
+      <p class="legend hint">
+        <span><i class="dot" style="background:#2f6fed"></i>Départ</span>
+        <span><i class="dot" style="background:#7048e8"></i>Arrivée</span>
+        <span><i class="dot" style="background:#f08c00"></i>Sommet courant</span>
+        <span><i class="dot" style="background:#2e9e5b"></i>Marqué</span>
+        <span><i class="dot" style="background:#ced4da"></i>Non marqué</span>
+        <span><i class="dot" style="background:#e03131"></i>Chemin final</span>
+      </p>
+      <p class="hint">Le nombre en rouge au-dessus d'un sommet est sa distance provisoire (en vert quand elle est définitive).</p>
+    </div>
+
+    <div>
+      <div class="warnbox" id="lab-warn">⚠️ Ce graphe contient un <b>poids négatif</b> : Dijkstra n'est plus garanti. Coche « Comparer » pour voir Bellman-Ford.</div>
+      <div class="controls">
+        <label>Départ <select id="lab-start"></select></label>
+        <label>Arrivée <select id="lab-end"></select></label>
+      </div>
+      <div class="controls">
+        <button id="lab-prev" disabled>◀</button>
+        <button id="lab-next" class="primary" disabled>Suivant ▶</button>
+        <button id="lab-auto" disabled>▶▶ Auto</button>
+        <button id="lab-fin" disabled>⏭ Fin</button>
+        <span class="hint" id="lab-info"></span>
+      </div>
+      <div class="controls">
+        <label class="chk"><input type="checkbox" id="lab-quiz"> 🎓 Mode exercice</label>
+        <label class="chk"><input type="checkbox" id="lab-cmp"> ⚖️ Comparer (BFS, Bellman-Ford)</label>
+      </div>
+      <div class="explain" id="lab-explain"></div>
+      <div class="result" id="lab-result"></div>
+      <div class="compare" id="lab-compare"></div>
+
+      <div class="tabs" id="lab-tabs" style="margin-top:14px">
+        <button class="active" data-pane="pane-paper">📝 Tableau (copie)</button>
+        <button data-pane="pane-dist">📋 Distances</button>
+        <button data-pane="pane-mat">🔢 Matrices</button>
+      </div>
+      <div class="lab-pane scroll" id="pane-paper"><table id="lab-paper"></table>
+        <p class="hint">Format attendu sur une copie : une ligne par étape, case verte = sommet choisi, case grise = déjà marqué, (X) = prédécesseur.</p></div>
+      <div class="lab-pane scroll" id="pane-dist" style="display:none"><table id="lab-dist"></table></div>
+      <div class="lab-pane scroll" id="pane-mat" style="display:none">
+        <label>Puissance k = <b id="lab-kval">2</b> <input type="range" id="lab-k" min="1" max="6" value="2"></label>
+        <div id="lab-matrices"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== -->
+<section id="carte">
+  <h2><span class="num">4</span>Sur une vraie carte</h2>
+  <div class="tabs" id="map-tabs">
     <button data-map="pau" class="active">📍 Pau</button>
     <button data-map="france">🇫🇷 France</button>
   </div>
-  <p class="hint" id="mapHint"></p>
+  <p class="hint" id="map-hint"></p>
 
   <div class="controls">
-    <label>Départ <select id="selStart"></select></label>
-    <label>Arrivée <select id="selEnd"></select></label>
-    <button id="btnAdd" title="Clique sur la carte pour ajouter un point relié aux 3 plus proches">➕ Ajouter un point</button>
-    <button id="btnReset">↺ Réinitialiser</button>
+    <label>Départ <select id="map-start"></select></label>
+    <label>Arrivée <select id="map-end"></select></label>
+    <button id="map-add" title="Clique sur la carte pour ajouter un point relié aux 3 plus proches">➕ Ajouter un point</button>
+    <button id="map-reset">↺ Réinitialiser</button>
+    <label class="chk"><input type="checkbox" id="map-cmp"> ⚖️ Comparer avec le chemin le moins d'étapes (BFS)</label>
   </div>
-  <p class="hint">Astuce : tu peux aussi cliquer directement sur les points de la carte (1er clic = départ, 2e = arrivée).</p>
+  <p class="hint">Astuce : clique directement sur les points (1er clic = départ, 2e = arrivée).</p>
+  <div id="nomap">⚠️ La carte n'a pas pu se charger. Le <a href="#labo">labo</a> fonctionne sans internet.</div>
 
-  <div id="nomap">⚠️ La carte n'a pas pu se charger (pas d'internet ?). Vérifie ta connexion et recharge la page.</div>
-
-  <div id="app">
+  <div class="app">
     <div>
       <div id="map"></div>
       <p class="legend hint">
         <span><i class="dot" style="background:#2f6fed"></i>Départ</span>
         <span><i class="dot" style="background:#7048e8"></i>Arrivée</span>
-        <span><i class="dot" style="background:#f08c00"></i>Sommet courant</span>
-        <span><i class="dot" style="background:#2e9e5b"></i>Marqué (définitif)</span>
-        <span><i class="dot" style="background:#adb5bd"></i>Pas encore traité</span>
+        <span><i class="dot" style="background:#f08c00"></i>Courant</span>
+        <span><i class="dot" style="background:#2e9e5b"></i>Marqué</span>
+        <span><i class="dot" style="background:#adb5bd"></i>Non traité</span>
       </p>
     </div>
     <div>
       <div class="controls">
-        <button id="btnPrev" disabled>◀ Précédent</button>
-        <button id="btnNext" class="primary" disabled>Suivant ▶</button>
-        <button id="btnAuto" disabled>▶▶ Auto</button>
-        <button id="btnEnd" disabled>⏭ Fin</button>
+        <button id="map-prev" disabled>◀</button>
+        <button id="map-next" class="primary" disabled>Suivant ▶</button>
+        <button id="map-auto" disabled>▶▶ Auto</button>
+        <button id="map-fin" disabled>⏭ Fin</button>
+        <span class="hint" id="map-info"></span>
       </div>
-      <p class="hint" id="stepInfo">Choisis un départ et une arrivée.</p>
-      <div id="explain">Choisis un point de départ et un point d'arrivée pour commencer.</div>
-      <div id="result"></div>
+      <div class="explain" id="map-explain"></div>
+      <div class="result" id="map-result"></div>
+      <div class="compare" id="map-compare"></div>
       <h3>Tableau des distances</h3>
-      <table id="tbl"></table>
+      <div class="scroll"><table id="map-dist"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================================================== -->
+<section id="complexite">
+  <h2><span class="num">5</span>Complexité : est-ce que ça passe à l'échelle ?</h2>
+  <div class="cols">
+    <div>
+      <p>Avec n sommets et m arêtes :</p>
+      <ul>
+        <li><b>Version « tableau »</b> (celle faite à la main) : pour trouver le minimum on parcourt tous les sommets à chaque étape → <b>O(n²)</b>.</li>
+        <li><b>Version « file de priorité »</b> (tas binaire, <code>heapq</code> en Python) : le minimum est obtenu en O(log n) → <b>O((n + m) log n)</b>.</li>
+      </ul>
+      <p>Sur un réseau routier (peu d'arêtes par sommet, m ≈ 2n), la seconde version est <b>beaucoup</b> plus rapide quand n devient grand.</p>
+      <p>Le bouton ci-contre génère des graphes aléatoires (≈ 4 voisins par sommet) et mesure le temps <b>en direct dans ton navigateur</b>. Le script Python fait la même expérience.</p>
+      <button id="bench-run" class="primary">▶ Lancer le benchmark</button>
+    </div>
+    <div>
+      <div id="bench-chart"><p class="hint">Le graphique apparaîtra ici.</p></div>
+    </div>
+  </div>
+  <div class="scroll"><table id="bench-table" style="margin-top:12px"></table></div>
+</section>
+
+<!-- =============================================================== -->
+<section id="limites">
+  <h2><span class="num">6</span>Limites et autres algorithmes</h2>
+  <div class="cards">
+    <div class="card"><b>❌ Poids négatifs</b><br>Dijkstra peut se tromper : un sommet marqué n'est jamais revu, même si un arc négatif permettrait de l'améliorer.
+      <br><button id="go-neg" style="margin-top:8px">Voir le piège dans le labo</button></div>
+    <div class="card"><b>Bellman-Ford</b><br>Accepte les poids négatifs et détecte les cycles négatifs, mais plus lent : O(n·m). Utilisé par le protocole RIP.</div>
+    <div class="card"><b>BFS (parcours en largeur)</b><br>Plus court chemin en <b>nombre d'arêtes</b>, sans tenir compte des poids. Équivaut à Dijkstra si tous les poids valent 1.</div>
+    <div class="card"><b>A* (A étoile)</b><br>Dijkstra + une estimation de la distance restante (vol d'oiseau) : explore moins de sommets. Utilisé en GPS et jeux vidéo.</div>
+    <div class="card"><b>Floyd-Warshall</b><br>Toutes les paires de sommets d'un coup, à partir de la <b>matrice des poids</b> : O(n³).</div>
+  </div>
+</section>
+
+<!-- =============================================================== -->
+<section id="python">
+  <h2><span class="num">7</span>Le script Python</h2>
+  <div class="cols">
+    <div>
+      <p>Le fichier <code>dijkstra.py</code> (dans le même dossier) reprend tout ça <b>sans aucune bibliothèque externe</b> :</p>
+      <ul>
+        <li>le <b>tableau étape par étape</b> comme sur une copie ;</li>
+        <li>la version rapide avec <code>heapq</code> (file de priorité) ;</li>
+        <li>une <b>vérification</b> par force brute (on teste tous les chemins) ;</li>
+        <li>Bellman-Ford et le piège du poids négatif ;</li>
+        <li>la matrice des poids et les puissances de la matrice d'adjacence ;</li>
+        <li>le réseau des villes de France (mêmes données que la carte) ;</li>
+        <li>un benchmark O(n²) vs O(m log n) (graphique si <code>matplotlib</code> est installé).</li>
+      </ul>
+      <p>Les tests automatiques sont dans <code>test_dijkstra.py</code>.</p>
+    </div>
+    <div>
+<pre><span class="c"># menu interactif</span>
+python dijkstra.py
+
+<span class="c"># exemple du cours, tableau étape par étape</span>
+python dijkstra.py --demo cours
+
+<span class="c"># itinéraire entre deux villes</span>
+python dijkstra.py --depart Pau --arrivee Lille
+
+<span class="c"># le piège des poids négatifs</span>
+python dijkstra.py --demo negatif
+
+<span class="c"># benchmark de complexité</span>
+python dijkstra.py --bench
+
+<span class="c"># graphe dessiné dans le labo (bouton « Exporter »)</span>
+python dijkstra.py --fichier mon_graphe.py
+
+<span class="c"># lancer les tests</span>
+python -m unittest -v test_dijkstra</pre>
     </div>
   </div>
 </section>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<footer>Projet de mathématiques — BTS SIO · Algorithme de Dijkstra</footer>
+
+<!-- Chronomètre de l'oral -->
+<div id="chrono">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <span id="chr-who"></span>
+    <span><button id="chr-go">▶</button> <button id="chr-skip" title="Intervenant suivant">⏭</button> <button id="chr-reset" title="Remettre à zéro">↺</button></span>
+  </div>
+  <div id="chr-seg"></div>
+  <div class="bar"><div id="chr-bar"></div></div>
+  <div id="chr-total"></div>
+  <details><summary>Réglages (noms, minutes)</summary>
+    <div><input type="text" id="chr-n1" value="Personne 1"> <input type="number" id="chr-m1" value="5" min="0"> min</div>
+    <div><input type="text" id="chr-n2" value="Personne 2"> <input type="number" id="chr-m2" value="5" min="0"> min</div>
+    <div><input type="text" id="chr-n3" value="Personne 3"> <input type="number" id="chr-m3" value="5" min="0"> min</div>
+  </details>
+</div>
+
+<!-- Leaflet en local (fonctionne sans internet, seuls les fonds de carte en ont besoin) -->
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/moteur.js"></script>
+<script src="js/runner.js"></script>
+<script src="js/labo.js"></script>
+<script src="js/carte.js"></script>
+<script src="js/extras.js"></script>
 <script>
-// ---------- DONNÉES : une entrée par carte ----------
-const MAPS = {
-  pau: {
-    unit: "m", radius: 11,
-    hint: "Réseau <b>simplifié</b> de quelques lieux de Pau reliés par des tronçons. Poids = distance à vol d'oiseau en <b>mètres</b> (positions approximatives).",
-    nodes: [
-      {name:"Gare SNCF",              lat:43.2920, lng:-0.3738},
-      {name:"Château de Pau",         lat:43.2952, lng:-0.3737},
-      {name:"Place Clemenceau",       lat:43.2958, lng:-0.3703},
-      {name:"Boulevard des Pyrénées", lat:43.2943, lng:-0.3680},
-      {name:"Palais Beaumont",        lat:43.2930, lng:-0.3635},
-      {name:"Halles de Pau",          lat:43.2972, lng:-0.3712},
-      {name:"Place de Verdun",        lat:43.2993, lng:-0.3668},
-      {name:"Université (UPPA)",      lat:43.3150, lng:-0.3640},
-      {name:"Stade du Hameau",        lat:43.3197, lng:-0.3590},
-      {name:"Zénith de Pau",          lat:43.3190, lng:-0.3515},
-      {name:"Hôpital",                lat:43.3140, lng:-0.3790},
-      {name:"Lycée Saint-John Perse", lat:43.3190, lng:-0.3635}
-    ],
-    edges: [[0,1],[0,3],[1,2],[1,3],[2,3],[2,5],[2,6],[3,4],[4,6],[5,6],
-            [5,10],[6,7],[7,8],[7,9],[8,9],[7,10],[4,9],[11,7],[11,8]]
-  },
-  france: {
-    unit: "km", radius: 9,
-    hint: "Grandes villes de France reliées par les <b>grands axes routiers</b> (réseau simplifié). Poids = distance à vol d'oiseau en <b>kilomètres</b>.",
-    nodes: [
-      {name:"Paris",            lat:48.8566, lng:2.3522},   // 0
-      {name:"Marseille",        lat:43.2965, lng:5.3698},   // 1
-      {name:"Lyon",             lat:45.7640, lng:4.8357},   // 2
-      {name:"Toulouse",         lat:43.6047, lng:1.4442},   // 3
-      {name:"Nice",             lat:43.7102, lng:7.2620},   // 4
-      {name:"Nantes",           lat:47.2184, lng:-1.5536},  // 5
-      {name:"Montpellier",      lat:43.6108, lng:3.8767},   // 6
-      {name:"Strasbourg",       lat:48.5734, lng:7.7521},   // 7
-      {name:"Bordeaux",         lat:44.8378, lng:-0.5792},  // 8
-      {name:"Lille",            lat:50.6292, lng:3.0573},   // 9
-      {name:"Rennes",           lat:48.1173, lng:-1.6778},  // 10
-      {name:"Reims",            lat:49.2583, lng:4.0317},   // 11
-      {name:"Dijon",            lat:47.3220, lng:5.0415},   // 12
-      {name:"Clermont-Ferrand", lat:45.7772, lng:3.0870},   // 13
-      {name:"Limoges",          lat:45.8336, lng:1.2611},   // 14
-      {name:"Tours",            lat:47.3941, lng:0.6848},   // 15
-      {name:"Pau",              lat:43.2951, lng:-0.3708},  // 16
-      {name:"Bayonne",          lat:43.4929, lng:-1.4748},  // 17
-      {name:"Brest",            lat:48.3904, lng:-4.4861},  // 18
-      {name:"Le Havre",         lat:49.4944, lng:0.1079},   // 19
-      {name:"Grenoble",         lat:45.1885, lng:5.7245},   // 20
-      {name:"Metz",             lat:49.1193, lng:6.1757},   // 21
-      {name:"Orléans",          lat:47.9029, lng:1.9093},   // 22
-      {name:"Perpignan",        lat:42.6887, lng:2.8948}    // 23
-    ],
-    edges: [
-      [0,9],[0,11],[0,19],[0,10],[0,22],[0,12],
-      [9,11],[11,21],[21,7],[11,12],[12,7],[12,2],
-      [2,20],[2,13],[2,1],[20,1],[20,4],[1,4],[1,6],
-      [6,23],[6,3],[23,3],[6,13],
-      [3,8],[3,16],[3,14],[3,13],
-      [8,16],[8,17],[17,16],[8,14],[8,5],[8,15],
-      [14,13],[14,15],[14,22],[22,13],[22,15],
-      [15,5],[5,10],[10,18],[10,15],[0,15]
-    ]
-  }
-};
-Object.values(MAPS).forEach(M => M.base = M.nodes.length);
-
-let cur = "pau", nodes = MAPS.pau.nodes, edges = MAPS.pau.edges, unit = "m";
-let adj = [], start = null, end = null, steps = [], stepIdx = 0, addMode = false, timer = null;
-
-// ---------- GRAPHE ----------
-function haversine(a, b) {
-  const R = 6371000, rad = x => x * Math.PI / 180;
-  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
-  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-function weight(a, b) {
-  const d = haversine(a, b);
-  return unit === "km" ? Math.round(d / 1000) : Math.round(d);
-}
-function buildGraph() {
-  adj = nodes.map(() => []);
-  edges.forEach(([a, b]) => {
-    const w = weight(nodes[a], nodes[b]);
-    adj[a].push({to:b, w}); adj[b].push({to:a, w});
-  });
-}
-
-// ---------- DIJKSTRA (avec historique des étapes) ----------
-function computeSteps(s, t) {
-  const n = nodes.length;
-  const dist = Array(n).fill(Infinity), pred = Array(n).fill(null), done = Array(n).fill(false);
-  const out = [];
-  const snap = (text, cur, relaxed) => out.push({dist:[...dist], pred:[...pred], done:[...done], cur, relaxed, text});
-  const f = d => d === Infinity ? "∞" : d;
-
-  dist[s] = 0;
-  snap(`<b>Initialisation</b> : la distance de <b>${nodes[s].name}</b> est 0, toutes les autres sont à ∞.`, null, []);
-
-  while (true) {
-    let u = -1;
-    for (let i = 0; i < n; i++)
-      if (!done[i] && dist[i] < Infinity && (u === -1 || dist[i] < dist[u])) u = i;
-    if (u === -1) break;
-    done[u] = true;
-    const relaxed = [], lines = [];
-    lines.push(`On choisit <b>${nodes[u].name}</b> : c'est le sommet non marqué à la plus petite distance (<b>${dist[u]} ${unit}</b>). On le marque : sa distance est définitive.`);
-    for (const {to, w} of adj[u]) {
-      if (done[to]) continue;
-      const nd = dist[u] + w;
-      if (nd < dist[to]) {
-        lines.push(`→ ${nodes[to].name} : ${dist[u]} + ${w} = <b>${nd}</b> &lt; ${f(dist[to])} ⇒ <span style="color:#2e9e5b">mise à jour</span> (prédécesseur : ${nodes[u].name}).`);
-        dist[to] = nd; pred[to] = u; relaxed.push([u, to]);
-      } else {
-        lines.push(`→ ${nodes[to].name} : ${nd} ≥ ${dist[to]} ⇒ on garde l'ancienne distance.`);
-      }
-    }
-    snap(lines.join("<br>"), u, relaxed);
-    if (u === t) break;
-  }
-  return out;
-}
-function pathFrom(step, t) {
-  if (step.dist[t] === Infinity) return [];
-  const p = []; let s = t;
-  while (s !== null) { p.push(s); s = step.pred[s]; }
-  return p.reverse();
-}
-
-// ---------- CARTE ----------
-let map, graphLayer, markers = [], edgeLines = [];
-function initMap() {
-  if (typeof L === "undefined") { document.getElementById("nomap").style.display = "block"; return false; }
-  map = L.map("map").setView([46.6, 2.5], 6);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-    maxZoom: 19,
-    attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors"
-  }).addTo(map);
-  graphLayer = L.layerGroup().addTo(map);
-  map.on("click", e => { if (addMode) addPoint(e.latlng); });
-  return true;
-}
-function drawGraph() {
-  graphLayer.clearLayers(); markers = []; edgeLines = [];
-  edges.forEach(([a, b]) => {
-    const l = L.polyline([[nodes[a].lat, nodes[a].lng], [nodes[b].lat, nodes[b].lng]],
-      {color:"#868e96", weight:2, opacity:.8}).addTo(graphLayer);
-    const w = adj[a].find(x => x.to === b).w;
-    l.bindTooltip(String(w), {permanent:true, direction:"center", className:"w-label", opacity:.85});
-    edgeLines.push({a, b, l});
-  });
-  nodes.forEach((nd, i) => {
-    const m = L.circleMarker([nd.lat, nd.lng], {radius:MAPS[cur].radius, color:"#333", weight:2, fillColor:"#adb5bd", fillOpacity:1}).addTo(graphLayer);
-    m.bindTooltip(nd.name, {direction:"top", offset:[0,-8]});
-    m.on("click", e => { L.DomEvent.stopPropagation(e); if (!addMode) pick(i); });
-    markers.push(m);
-  });
-}
-function fitMap() {
-  if (map) map.fitBounds(nodes.map(n => [n.lat, n.lng]), {padding:[30, 30]});
-}
-
-function addPoint(latlng) {
-  const id = nodes.length;
-  nodes.push({name:"Point " + (id - MAPS[cur].base + 1), lat:latlng.lat, lng:latlng.lng});
-  const near = nodes.slice(0, id).map((n, i) => ({i, d:haversine(n, nodes[id])})).sort((x, y) => x.d - y.d).slice(0, 3);
-  near.forEach(x => edges.push([id, x.i]));
-  buildGraph(); resetSelection(false); fillSelects(); drawGraph(); render();
-}
-
-// ---------- CHANGEMENT DE CARTE ----------
-function loadMap(key) {
-  stopAuto();
-  cur = key; const M = MAPS[key];
-  nodes = M.nodes; edges = M.edges; unit = M.unit;
-  start = null; end = null; steps = []; stepIdx = 0;
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.map === key));
-  $("mapHint").innerHTML = M.hint;
-  buildGraph(); fillSelects();
-  if (map) { drawGraph(); fitMap(); }
-  render();
-}
-
-// ---------- INTERFACE ----------
-const $ = id => document.getElementById(id);
-function fillSelects() {
-  const opts = nodes.map((n, i) => `<option value="${i}">${n.name}</option>`).join("");
-  $("selStart").innerHTML = `<option value="">— choisir —</option>` + opts;
-  $("selEnd").innerHTML   = `<option value="">— choisir —</option>` + opts;
-  $("selStart").value = start === null ? "" : start;
-  $("selEnd").value   = end   === null ? "" : end;
-}
-function pick(i) {
-  if (start === null) start = i;
-  else if (end === null && i !== start) end = i;
-  else { start = i; end = null; }
-  update();
-}
-function resetSelection(redraw = true) {
-  stopAuto(); start = null; end = null; steps = []; stepIdx = 0;
-  if (redraw) { fillSelects(); render(); }
-}
-function update() {
-  stopAuto();
-  $("selStart").value = start === null ? "" : start;
-  $("selEnd").value   = end   === null ? "" : end;
-  if (start !== null && end !== null) { steps = computeSteps(start, end); stepIdx = 0; }
-  else { steps = []; stepIdx = 0; }
-  render();
-}
-function stopAuto() { if (timer) { clearInterval(timer); timer = null; $("btnAuto").textContent = "▶▶ Auto"; } }
-
-function render() {
-  const has = steps.length > 0;
-  $("btnPrev").disabled = !has || stepIdx === 0;
-  $("btnNext").disabled = !has || stepIdx >= steps.length - 1;
-  $("btnAuto").disabled = !has || stepIdx >= steps.length - 1;
-  $("btnEnd").disabled  = !has || stepIdx >= steps.length - 1;
-
-  const st = has ? steps[stepIdx] : null;
-  const last = has && stepIdx === steps.length - 1;
-
-  if (!has) {
-    $("explain").innerHTML = start === null ? "Choisis un point de départ (clic sur la carte ou liste déroulante)."
-                           : "Choisis maintenant le point d'arrivée.";
-    $("stepInfo").textContent = "";
-    $("result").style.display = "none";
-  } else {
-    $("stepInfo").textContent = `Étape ${stepIdx} / ${steps.length - 1}`;
-    $("explain").innerHTML = st.text;
-    const p = last ? pathFrom(st, end) : [];
-    if (last && p.length) {
-      $("result").style.display = "block";
-      $("result").innerHTML = `✅ <b>Plus court chemin</b> : ${p.map(i => nodes[i].name).join(" → ")}<br><b>Longueur : ${st.dist[end]} ${unit}</b> (on remonte les prédécesseurs depuis l'arrivée).`;
-    } else if (last) {
-      $("result").style.display = "block";
-      $("result").innerHTML = "❌ Aucun chemin trouvé entre ces deux points.";
-    } else $("result").style.display = "none";
-  }
-
-  const f = d => d === Infinity ? "∞" : d;
-  let html = `<tr><th>Sommet</th><th>Distance (${unit})</th><th>Préd.</th><th>État</th></tr>`;
-  nodes.forEach((n, i) => {
-    const d = st ? st.dist[i] : Infinity, pr = st ? st.pred[i] : null;
-    const etat = !st ? "" : (st.cur === i ? '<span class="tag cur">courant</span>' : st.done[i] ? '<span class="tag ok">marqué</span>' : '<span class="tag wait">en attente</span>');
-    html += `<tr><td style="text-align:left">${n.name}</td><td>${st ? f(d) : ""}</td><td>${pr !== null ? nodes[pr].name : ""}</td><td>${etat}</td></tr>`;
-  });
-  $("tbl").innerHTML = html;
-
-  if (!map) return;
-  const p = last ? pathFrom(st, end) : [];
-  const onPath = new Set(p.slice(1).map((v, k) => [p[k], v].sort().join("-")));
-  edgeLines.forEach(({a, b, l}) => {
-    const key = [a, b].sort().join("-");
-    const isRel = st && st.relaxed.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
-    if (onPath.has(key)) l.setStyle({color:"#e03131", weight:6, opacity:1, dashArray:null});
-    else if (isRel) l.setStyle({color:"#f08c00", weight:4, opacity:1, dashArray:"6 6"});
-    else l.setStyle({color:"#868e96", weight:2, opacity:.8, dashArray:null});
-  });
-  markers.forEach((m, i) => {
-    let col = "#adb5bd";
-    if (st && st.done[i]) col = "#2e9e5b";
-    if (st && st.cur === i) col = "#f08c00";
-    if (i === start) col = "#2f6fed";
-    if (i === end) col = "#7048e8";
-    if (p.includes(i) && i !== start && i !== end) col = "#e03131";
-    m.setStyle({fillColor:col});
-    const dd = st ? ` — ${f(st.dist[i])}${st.dist[i] === Infinity ? "" : " " + unit}` : "";
-    m.setTooltipContent(nodes[i].name + dd);
-  });
-}
-
-// ---------- ÉVÉNEMENTS ----------
-document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { if (b.dataset.map !== cur) loadMap(b.dataset.map); });
-$("selStart").onchange = e => { start = e.target.value === "" ? null : +e.target.value; if (end === start) end = null; update(); };
-$("selEnd").onchange   = e => { end   = e.target.value === "" ? null : +e.target.value; if (end === start) end = null; update(); };
-$("btnReset").onclick  = () => resetSelection();
-$("btnPrev").onclick   = () => { stopAuto(); if (stepIdx > 0) { stepIdx--; render(); } };
-$("btnNext").onclick   = () => { stopAuto(); if (stepIdx < steps.length - 1) { stepIdx++; render(); } };
-$("btnEnd").onclick    = () => { stopAuto(); stepIdx = steps.length - 1; render(); };
-$("btnAuto").onclick   = () => {
-  if (timer) { stopAuto(); return; }
-  $("btnAuto").textContent = "⏸ Pause";
-  timer = setInterval(() => {
-    if (stepIdx < steps.length - 1) { stepIdx++; render(); } else stopAuto();
-  }, 1400);
-};
-$("btnAdd").onclick = () => {
-  addMode = !addMode;
-  $("btnAdd").classList.toggle("on", addMode);
-  $("btnAdd").textContent = addMode ? "✔ Clique sur la carte…" : "➕ Ajouter un point";
-};
-
-// ---------- DÉMARRAGE ----------
-initMap();
-loadMap("pau");
+  // Bouton « voir le piège » : charge le graphe à poids négatif dans le labo
+  $("go-neg").onclick = () => {
+    $("lab-preset").value = "negatif"; loadPreset("negatif");
+    $("lab-cmp").checked = true; labRunner.setCompare(true);
+    labRunner.go(labRunner.steps.length - 1);
+    location.hash = "#labo";
+  };
 </script>
 </body>
 </html>
