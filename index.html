@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra interactif</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --txt:#1d2433; --muted:#667; --accent:#2f6fed; --ok:#2e9e5b; --warn:#f08c00; --path:#e03131; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, Segoe UI, Arial, sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+  header { background:linear-gradient(135deg,#2f6fed,#6741d9); color:#fff; padding:28px 20px; text-align:center; }
+  header h1 { margin:0 0 6px; font-size:2rem; }
+  header p { margin:0; opacity:.9; }
+  main { max-width:1200px; margin:0 auto; padding:20px; }
+  section { background:var(--card); border-radius:12px; padding:20px 24px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  h2 { margin-top:0; }
+  ol li { margin-bottom:6px; }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  th, td { border:1px solid #dde; padding:5px 8px; text-align:center; }
+  th { background:#eef2ff; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:.8rem; color:#fff; }
+  .tag.ok { background:var(--ok); } .tag.cur { background:var(--warn); } .tag.wait { background:#999; }
+  #app { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; }
+  @media (max-width: 900px) { #app { grid-template-columns:1fr; } }
+  #map { height:560px; border-radius:10px; border:1px solid #ccd; background:#fff; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  select, button { font:inherit; padding:6px 10px; border-radius:8px; border:1px solid #bbc; background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.on { background:var(--warn); color:#fff; border-color:var(--warn); }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tabs button { font-weight:600; padding:8px 18px; }
+  .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #explain { background:#fff8e6; border-left:4px solid var(--warn); padding:10px 12px; border-radius:6px; min-height:90px; font-size:.95rem; }
+  #result { margin-top:10px; padding:10px 12px; background:#ffecec; border-left:4px solid var(--path); border-radius:6px; display:none; }
+  .hint { color:var(--muted); font-size:.9rem; }
+  .legend span { margin-right:12px; white-space:nowrap; }
+  .dot { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle; margin-right:4px; border:1px solid #333; }
+  #nomap { display:none; background:#ffecec; padding:12px; border-radius:8px; }
+  .w-label { background:#fff; border:1px solid #bbb; color:#333; font-size:11px; padding:0 4px; box-shadow:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧭 L'algorithme de Dijkstra</h1>
+  <p>Comprendre le plus court chemin, puis le tester sur une carte</p>
+</header>
+
+<main>
+<section id="cours">
+  <h2>1. C'est quoi ?</h2>
+  <p>L'algorithme de <b>Dijkstra</b> (Edsger Dijkstra, 1959) trouve le <b>plus court chemin</b> entre un sommet de départ et tous les autres sommets d'un <b>graphe pondéré à poids positifs</b>. Les poids peuvent être des distances, des durées, des coûts… C'est la base des GPS.</p>
+
+  <h2>2. Le principe</h2>
+  <p>On garde, pour chaque sommet, une <b>distance provisoire</b> depuis le départ, qu'on améliore petit à petit.</p>
+  <ol>
+    <li><b>Initialisation</b> : distance du départ = 0, tous les autres = ∞.</li>
+    <li>Parmi les sommets <b>non marqués</b>, on prend celui qui a la <b>plus petite distance</b> : c'est le sommet courant. On le <b>marque</b> : sa distance est maintenant définitive.</li>
+    <li>Pour chaque <b>voisin non marqué</b> du sommet courant : si <code>dist(courant) + poids(arête) &lt; dist(voisin)</code>, on met à jour la distance du voisin et on note son <b>prédécesseur</b>.</li>
+    <li>On recommence à l'étape 2 jusqu'à ce que l'arrivée soit marquée.</li>
+    <li>Pour obtenir le chemin, on <b>remonte les prédécesseurs</b> depuis l'arrivée jusqu'au départ.</li>
+  </ol>
+
+  <h2>3. Petit exemple</h2>
+  <p>Graphe : A–B (4), A–C (2), C–B (1), B–D (5), C–D (8). Départ : A.</p>
+  <table>
+    <tr><th>Étape</th><th>Choisi</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+    <tr><td>Init</td><td>–</td><td>0</td><td>∞</td><td>∞</td><td>∞</td></tr>
+    <tr><td>1</td><td>A</td><td><b>0</b></td><td>4 (A)</td><td>2 (A)</td><td>∞</td></tr>
+    <tr><td>2</td><td>C</td><td></td><td>3 (C)</td><td><b>2</b></td><td>10 (C)</td></tr>
+    <tr><td>3</td><td>B</td><td></td><td><b>3</b></td><td></td><td>8 (B)</td></tr>
+    <tr><td>4</td><td>D</td><td></td><td></td><td></td><td><b>8</b></td></tr>
+  </table>
+  <p>Résultat : le plus court chemin de A à D est <b>A → C → B → D</b>, de longueur <b>8</b>.</p>
+
+  <h2>4. À retenir</h2>
+  <ul>
+    <li>Poids <b>positifs uniquement</b> (sinon : Bellman-Ford).</li>
+    <li>Un sommet marqué n'est <b>plus jamais modifié</b>.</li>
+    <li>Complexité : O(n²) avec un tableau, O(m log n) avec une file de priorité.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>5. Teste-le sur une carte</h2>
+
+  <div class="tabs" id="tabs">
+    <button data-map="pau" class="active">📍 Pau</button>
+    <button data-map="france">🇫🇷 France</button>
+  </div>
+  <p class="hint" id="mapHint"></p>
+
+  <div class="controls">
+    <label>Départ <select id="selStart"></select></label>
+    <label>Arrivée <select id="selEnd"></select></label>
+    <button id="btnAdd" title="Clique sur la carte pour ajouter un point relié aux 3 plus proches">➕ Ajouter un point</button>
+    <button id="btnReset">↺ Réinitialiser</button>
+  </div>
+  <p class="hint">Astuce : tu peux aussi cliquer directement sur les points de la carte (1er clic = départ, 2e = arrivée).</p>
+
+  <div id="nomap">⚠️ La carte n'a pas pu se charger (pas d'internet ?). Vérifie ta connexion et recharge la page.</div>
+
+  <div id="app">
+    <div>
+      <div id="map"></div>
+      <p class="legend hint">
+        <span><i class="dot" style="background:#2f6fed"></i>Départ</span>
+        <span><i class="dot" style="background:#7048e8"></i>Arrivée</span>
+        <span><i class="dot" style="background:#f08c00"></i>Sommet courant</span>
+        <span><i class="dot" style="background:#2e9e5b"></i>Marqué (définitif)</span>
+        <span><i class="dot" style="background:#adb5bd"></i>Pas encore traité</span>
+      </p>
+    </div>
+    <div>
+      <div class="controls">
+        <button id="btnPrev" disabled>◀ Précédent</button>
+        <button id="btnNext" class="primary" disabled>Suivant ▶</button>
+        <button id="btnAuto" disabled>▶▶ Auto</button>
+        <button id="btnEnd" disabled>⏭ Fin</button>
+      </div>
+      <p class="hint" id="stepInfo">Choisis un départ et une arrivée.</p>
+      <div id="explain">Choisis un point de départ et un point d'arrivée pour commencer.</div>
+      <div id="result"></div>
+      <h3>Tableau des distances</h3>
+      <table id="tbl"></table>
+    </div>
+  </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ---------- DONNÉES : une entrée par carte ----------
+const MAPS = {
+  pau: {
+    unit: "m", radius: 11,
+    hint: "Réseau <b>simplifié</b> de quelques lieux de Pau reliés par des tronçons. Poids = distance à vol d'oiseau en <b>mètres</b> (positions approximatives).",
+    nodes: [
+      {name:"Gare SNCF",              lat:43.2920, lng:-0.3738},
+      {name:"Château de Pau",         lat:43.2952, lng:-0.3737},
+      {name:"Place Clemenceau",       lat:43.2958, lng:-0.3703},
+      {name:"Boulevard des Pyrénées", lat:43.2943, lng:-0.3680},
+      {name:"Palais Beaumont",        lat:43.2930, lng:-0.3635},
+      {name:"Halles de Pau",          lat:43.2972, lng:-0.3712},
+      {name:"Place de Verdun",        lat:43.2993, lng:-0.3668},
+      {name:"Université (UPPA)",      lat:43.3150, lng:-0.3640},
+      {name:"Stade du Hameau",        lat:43.3197, lng:-0.3590},
+      {name:"Zénith de Pau",          lat:43.3190, lng:-0.3515},
+      {name:"Hôpital",                lat:43.3140, lng:-0.3790},
+      {name:"Lycée Saint-John Perse", lat:43.3190, lng:-0.3635}
+    ],
+    edges: [[0,1],[0,3],[1,2],[1,3],[2,3],[2,5],[2,6],[3,4],[4,6],[5,6],
+            [5,10],[6,7],[7,8],[7,9],[8,9],[7,10],[4,9],[11,7],[11,8]]
+  },
+  france: {
+    unit: "km", radius: 9,
+    hint: "Grandes villes de France reliées par les <b>grands axes routiers</b> (réseau simplifié). Poids = distance à vol d'oiseau en <b>kilomètres</b>.",
+    nodes: [
+      {name:"Paris",            lat:48.8566, lng:2.3522},   // 0
+      {name:"Marseille",        lat:43.2965, lng:5.3698},   // 1
+      {name:"Lyon",             lat:45.7640, lng:4.8357},   // 2
+      {name:"Toulouse",         lat:43.6047, lng:1.4442},   // 3
+      {name:"Nice",             lat:43.7102, lng:7.2620},   // 4
+      {name:"Nantes",           lat:47.2184, lng:-1.5536},  // 5
+      {name:"Montpellier",      lat:43.6108, lng:3.8767},   // 6
+      {name:"Strasbourg",       lat:48.5734, lng:7.7521},   // 7
+      {name:"Bordeaux",         lat:44.8378, lng:-0.5792},  // 8
+      {name:"Lille",            lat:50.6292, lng:3.0573},   // 9
+      {name:"Rennes",           lat:48.1173, lng:-1.6778},  // 10
+      {name:"Reims",            lat:49.2583, lng:4.0317},   // 11
+      {name:"Dijon",            lat:47.3220, lng:5.0415},   // 12
+      {name:"Clermont-Ferrand", lat:45.7772, lng:3.0870},   // 13
+      {name:"Limoges",          lat:45.8336, lng:1.2611},   // 14
+      {name:"Tours",            lat:47.3941, lng:0.6848},   // 15
+      {name:"Pau",              lat:43.2951, lng:-0.3708},  // 16
+      {name:"Bayonne",          lat:43.4929, lng:-1.4748},  // 17
+      {name:"Brest",            lat:48.3904, lng:-4.4861},  // 18
+      {name:"Le Havre",         lat:49.4944, lng:0.1079},   // 19
+      {name:"Grenoble",         lat:45.1885, lng:5.7245},   // 20
+      {name:"Metz",             lat:49.1193, lng:6.1757},   // 21
+      {name:"Orléans",          lat:47.9029, lng:1.9093},   // 22
+      {name:"Perpignan",        lat:42.6887, lng:2.8948}    // 23
+    ],
+    edges: [
+      [0,9],[0,11],[0,19],[0,10],[0,22],[0,12],
+      [9,11],[11,21],[21,7],[11,12],[12,7],[12,2],
+      [2,20],[2,13],[2,1],[20,1],[20,4],[1,4],[1,6],
+      [6,23],[6,3],[23,3],[6,13],
+      [3,8],[3,16],[3,14],[3,13],
+      [8,16],[8,17],[17,16],[8,14],[8,5],[8,15],
+      [14,13],[14,15],[14,22],[22,13],[22,15],
+      [15,5],[5,10],[10,18],[10,15],[0,15]
+    ]
+  }
+};
+Object.values(MAPS).forEach(M => M.base = M.nodes.length);
+
+let cur = "pau", nodes = MAPS.pau.nodes, edges = MAPS.pau.edges, unit = "m";
+let adj = [], start = null, end = null, steps = [], stepIdx = 0, addMode = false, timer = null;
+
+// ---------- GRAPHE ----------
+function haversine(a, b) {
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function weight(a, b) {
+  const d = haversine(a, b);
+  return unit === "km" ? Math.round(d / 1000) : Math.round(d);
+}
+function buildGraph() {
+  adj = nodes.map(() => []);
+  edges.forEach(([a, b]) => {
+    const w = weight(nodes[a], nodes[b]);
+    adj[a].push({to:b, w}); adj[b].push({to:a, w});
+  });
+}
+
+// ---------- DIJKSTRA (avec historique des étapes) ----------
+function computeSteps(s, t) {
+  const n = nodes.length;
+  const dist = Array(n).fill(Infinity), pred = Array(n).fill(null), done = Array(n).fill(false);
+  const out = [];
+  const snap = (text, cur, relaxed) => out.push({dist:[...dist], pred:[...pred], done:[...done], cur, relaxed, text});
+  const f = d => d === Infinity ? "∞" : d;
+
+  dist[s] = 0;
+  snap(`<b>Initialisation</b> : la distance de <b>${nodes[s].name}</b> est 0, toutes les autres sont à ∞.`, null, []);
+
+  while (true) {
+    let u = -1;
+    for (let i = 0; i < n; i++)
+      if (!done[i] && dist[i] < Infinity && (u === -1 || dist[i] < dist[u])) u = i;
+    if (u === -1) break;
+    done[u] = true;
+    const relaxed = [], lines = [];
+    lines.push(`On choisit <b>${nodes[u].name}</b> : c'est le sommet non marqué à la plus petite distance (<b>${dist[u]} ${unit}</b>). On le marque : sa distance est définitive.`);
+    for (const {to, w} of adj[u]) {
+      if (done[to]) continue;
+      const nd = dist[u] + w;
+      if (nd < dist[to]) {
+        lines.push(`→ ${nodes[to].name} : ${dist[u]} + ${w} = <b>${nd}</b> &lt; ${f(dist[to])} ⇒ <span style="color:#2e9e5b">mise à jour</span> (prédécesseur : ${nodes[u].name}).`);
+        dist[to] = nd; pred[to] = u; relaxed.push([u, to]);
+      } else {
+        lines.push(`→ ${nodes[to].name} : ${nd} ≥ ${dist[to]} ⇒ on garde l'ancienne distance.`);
+      }
+    }
+    snap(lines.join("<br>"), u, relaxed);
+    if (u === t) break;
+  }
+  return out;
+}
+function pathFrom(step, t) {
+  if (step.dist[t] === Infinity) return [];
+  const p = []; let s = t;
+  while (s !== null) { p.push(s); s = step.pred[s]; }
+  return p.reverse();
+}
+
+// ---------- CARTE ----------
+let map, graphLayer, markers = [], edgeLines = [];
+function initMap() {
+  if (typeof L === "undefined") { document.getElementById("nomap").style.display = "block"; return false; }
+  map = L.map("map").setView([46.6, 2.5], 6);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors"
+  }).addTo(map);
+  graphLayer = L.layerGroup().addTo(map);
+  map.on("click", e => { if (addMode) addPoint(e.latlng); });
+  return true;
+}
+function drawGraph() {
+  graphLayer.clearLayers(); markers = []; edgeLines = [];
+  edges.forEach(([a, b]) => {
+    const l = L.polyline([[nodes[a].lat, nodes[a].lng], [nodes[b].lat, nodes[b].lng]],
+      {color:"#868e96", weight:2, opacity:.8}).addTo(graphLayer);
+    const w = adj[a].find(x => x.to === b).w;
+    l.bindTooltip(String(w), {permanent:true, direction:"center", className:"w-label", opacity:.85});
+    edgeLines.push({a, b, l});
+  });
+  nodes.forEach((nd, i) => {
+    const m = L.circleMarker([nd.lat, nd.lng], {radius:MAPS[cur].radius, color:"#333", weight:2, fillColor:"#adb5bd", fillOpacity:1}).addTo(graphLayer);
+    m.bindTooltip(nd.name, {direction:"top", offset:[0,-8]});
+    m.on("click", e => { L.DomEvent.stopPropagation(e); if (!addMode) pick(i); });
+    markers.push(m);
+  });
+}
+function fitMap() {
+  if (map) map.fitBounds(nodes.map(n => [n.lat, n.lng]), {padding:[30, 30]});
+}
+
+function addPoint(latlng) {
+  const id = nodes.length;
+  nodes.push({name:"Point " + (id - MAPS[cur].base + 1), lat:latlng.lat, lng:latlng.lng});
+  const near = nodes.slice(0, id).map((n, i) => ({i, d:haversine(n, nodes[id])})).sort((x, y) => x.d - y.d).slice(0, 3);
+  near.forEach(x => edges.push([id, x.i]));
+  buildGraph(); resetSelection(false); fillSelects(); drawGraph(); render();
+}
+
+// ---------- CHANGEMENT DE CARTE ----------
+function loadMap(key) {
+  stopAuto();
+  cur = key; const M = MAPS[key];
+  nodes = M.nodes; edges = M.edges; unit = M.unit;
+  start = null; end = null; steps = []; stepIdx = 0;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.map === key));
+  $("mapHint").innerHTML = M.hint;
+  buildGraph(); fillSelects();
+  if (map) { drawGraph(); fitMap(); }
+  render();
+}
+
+// ---------- INTERFACE ----------
+const $ = id => document.getElementById(id);
+function fillSelects() {
+  const opts = nodes.map((n, i) => `<option value="${i}">${n.name}</option>`).join("");
+  $("selStart").innerHTML = `<option value="">— choisir —</option>` + opts;
+  $("selEnd").innerHTML   = `<option value="">— choisir —</option>` + opts;
+  $("selStart").value = start === null ? "" : start;
+  $("selEnd").value   = end   === null ? "" : end;
+}
+function pick(i) {
+  if (start === null) start = i;
+  else if (end === null && i !== start) end = i;
+  else { start = i; end = null; }
+  update();
+}
+function resetSelection(redraw = true) {
+  stopAuto(); start = null; end = null; steps = []; stepIdx = 0;
+  if (redraw) { fillSelects(); render(); }
+}
+function update() {
+  stopAuto();
+  $("selStart").value = start === null ? "" : start;
+  $("selEnd").value   = end   === null ? "" : end;
+  if (start !== null && end !== null) { steps = computeSteps(start, end); stepIdx = 0; }
+  else { steps = []; stepIdx = 0; }
+  render();
+}
+function stopAuto() { if (timer) { clearInterval(timer); timer = null; $("btnAuto").textContent = "▶▶ Auto"; } }
+
+function render() {
+  const has = steps.length > 0;
+  $("btnPrev").disabled = !has || stepIdx === 0;
+  $("btnNext").disabled = !has || stepIdx >= steps.length - 1;
+  $("btnAuto").disabled = !has || stepIdx >= steps.length - 1;
+  $("btnEnd").disabled  = !has || stepIdx >= steps.length - 1;
+
+  const st = has ? steps[stepIdx] : null;
+  const last = has && stepIdx === steps.length - 1;
+
+  if (!has) {
+    $("explain").innerHTML = start === null ? "Choisis un point de départ (clic sur la carte ou liste déroulante)."
+                           : "Choisis maintenant le point d'arrivée.";
+    $("stepInfo").textContent = "";
+    $("result").style.display = "none";
+  } else {
+    $("stepInfo").textContent = `Étape ${stepIdx} / ${steps.length - 1}`;
+    $("explain").innerHTML = st.text;
+    const p = last ? pathFrom(st, end) : [];
+    if (last && p.length) {
+      $("result").style.display = "block";
+      $("result").innerHTML = `✅ <b>Plus court chemin</b> : ${p.map(i => nodes[i].name).join(" → ")}<br><b>Longueur : ${st.dist[end]} ${unit}</b> (on remonte les prédécesseurs depuis l'arrivée).`;
+    } else if (last) {
+      $("result").style.display = "block";
+      $("result").innerHTML = "❌ Aucun chemin trouvé entre ces deux points.";
+    } else $("result").style.display = "none";
+  }
+
+  const f = d => d === Infinity ? "∞" : d;
+  let html = `<tr><th>Sommet</th><th>Distance (${unit})</th><th>Préd.</th><th>État</th></tr>`;
+  nodes.forEach((n, i) => {
+    const d = st ? st.dist[i] : Infinity, pr = st ? st.pred[i] : null;
+    const etat = !st ? "" : (st.cur === i ? '<span class="tag cur">courant</span>' : st.done[i] ? '<span class="tag ok">marqué</span>' : '<span class="tag wait">en attente</span>');
+    html += `<tr><td style="text-align:left">${n.name}</td><td>${st ? f(d) : ""}</td><td>${pr !== null ? nodes[pr].name : ""}</td><td>${etat}</td></tr>`;
+  });
+  $("tbl").innerHTML = html;
+
+  if (!map) return;
+  const p = last ? pathFrom(st, end) : [];
+  const onPath = new Set(p.slice(1).map((v, k) => [p[k], v].sort().join("-")));
+  edgeLines.forEach(({a, b, l}) => {
+    const key = [a, b].sort().join("-");
+    const isRel = st && st.relaxed.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+    if (onPath.has(key)) l.setStyle({color:"#e03131", weight:6, opacity:1, dashArray:null});
+    else if (isRel) l.setStyle({color:"#f08c00", weight:4, opacity:1, dashArray:"6 6"});
+    else l.setStyle({color:"#868e96", weight:2, opacity:.8, dashArray:null});
+  });
+  markers.forEach((m, i) => {
+    let col = "#adb5bd";
+    if (st && st.done[i]) col = "#2e9e5b";
+    if (st && st.cur === i) col = "#f08c00";
+    if (i === start) col = "#2f6fed";
+    if (i === end) col = "#7048e8";
+    if (p.includes(i) && i !== start && i !== end) col = "#e03131";
+    m.setStyle({fillColor:col});
+    const dd = st ? ` — ${f(st.dist[i])}${st.dist[i] === Infinity ? "" : " " + unit}` : "";
+    m.setTooltipContent(nodes[i].name + dd);
+  });
+}
+
+// ---------- ÉVÉNEMENTS ----------
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { if (b.dataset.map !== cur) loadMap(b.dataset.map); });
+$("selStart").onchange = e => { start = e.target.value === "" ? null : +e.target.value; if (end === start) end = null; update(); };
+$("selEnd").onchange   = e => { end   = e.target.value === "" ? null : +e.target.value; if (end === start) end = null; update(); };
+$("btnReset").onclick  = () => resetSelection();
+$("btnPrev").onclick   = () => { stopAuto(); if (stepIdx > 0) { stepIdx--; render(); } };
+$("btnNext").onclick   = () => { stopAuto(); if (stepIdx < steps.length - 1) { stepIdx++; render(); } };
+$("btnEnd").onclick    = () => { stopAuto(); stepIdx = steps.length - 1; render(); };
+$("btnAuto").onclick   = () => {
+  if (timer) { stopAuto(); return; }
+  $("btnAuto").textContent = "⏸ Pause";
+  timer = setInterval(() => {
+    if (stepIdx < steps.length - 1) { stepIdx++; render(); } else stopAuto();
+  }, 1400);
+};
+$("btnAdd").onclick = () => {
+  addMode = !addMode;
+  $("btnAdd").classList.toggle("on", addMode);
+  $("btnAdd").textContent = addMode ? "✔ Clique sur la carte…" : "➕ Ajouter un point";
+};
+
+// ---------- DÉMARRAGE ----------
+initMap();
+loadMap("pau");
+</script>
+</body>
+</html>
